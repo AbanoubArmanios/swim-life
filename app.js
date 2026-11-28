@@ -100,27 +100,20 @@ const App = (() => {
     );
     root.append(buildPillars());
 
-    /* Leaderboard heading */
-    root.append(
-      el("div.section-head", {}, [
-        el("h2", { text: "Leaderboard" }),
-        el("span.muted", { text: "Tap a card to log in" }),
-      ])
-    );
-
-    /* Podium (top 3) */
-    if (players.length >= 3) {
-      root.append(buildPodium(players.slice(0, 3)));
-    }
-
-    /* Full ranked grid */
-    const grid = el("div.player-grid");
-    players.forEach((p, i) => grid.append(playerCard(p, i)));
-    root.append(grid);
+    /* Coach John gallery + promo video */
+    root.append(buildShowcase());
 
     root.append(
       el("footer.foot", {}, [
         el("span", { text: "Fitness Life · by Coach John Kamel" }),
+      ])
+    );
+
+    /* Members live in a slide-out side tab, not on the home. */
+    root.append(
+      el("button.members-fab", { onClick: openMembersDrawer }, [
+        el("span.members-fab-ico", { text: "👥" }),
+        el("span", { text: `Members · ${players.length}` }),
       ])
     );
 
@@ -130,25 +123,84 @@ const App = (() => {
 
   /* The six training pillars Coach John builds every program on. */
   const PILLARS = [
-    { icon: "🧍", label: "Stability", color: "var(--indigo)" },
-    { icon: "🤸", label: "Mobility", color: "var(--amber)" },
-    { icon: "🫁", label: "Endurance", color: "var(--green)" },
-    { icon: "💪", label: "Strength", color: "var(--primary)" },
-    { icon: "🩹", label: "Corrective Exercise", color: "#0ea5e9" },
-    { icon: "🔥", label: "Strength & Conditioning", color: "#f43f5e" },
+    { label: "Stability", img: "./pillar0.jpg?v=8" },
+    { label: "Mobility", img: "./pillar1.jpg?v=8" },
+    { label: "Endurance", img: "./pillar2.jpg?v=8" },
+    { label: "Strength", img: "./pillar3.jpg?v=8" },
+    { label: "Corrective Exercise", img: "./pillar4.jpg?v=8" },
+    { label: "Strength & Conditioning", img: "./pillar5.jpg?v=8" },
   ];
 
+  /* Real-photo pillar tiles: gym photo with a label over a dark gradient. */
   function buildPillars() {
     const grid = el("div.pillar-grid");
     PILLARS.forEach((p, i) =>
       grid.append(
-        el("div.pillar-card.glass", { style: `animation-delay:${i * 60}ms;--pc:${p.color}` }, [
-          el("div.pillar-ico", { text: p.icon }),
+        el("div.pillar-card", { style: `animation-delay:${i * 55}ms` }, [
+          el("img.pillar-img", { src: p.img, alt: p.label, loading: "lazy" }),
           el("div.pillar-label", { text: p.label }),
         ])
       )
     );
     return grid;
+  }
+
+  /* Coach John gallery (real photos) + promo video. */
+  function buildShowcase() {
+    const gal = el("div.gallery");
+    ["./g1.jpg?v=8", "./g2.jpg?v=8", "./g4.jpg?v=8", "./g5.jpg?v=8"].forEach((src) =>
+      gal.append(el("div.gal-item", {}, [el("img", { src, alt: "Coach John", loading: "lazy" })]))
+    );
+    const video = el("video.promo-video", {
+      src: "./promo.mp4",
+      poster: "./promo_poster.jpg?v=8",
+      controls: "true",
+      playsinline: "true",
+      preload: "none",
+    });
+    return el("div", {}, [
+      el("div.section-head", {}, [
+        el("h2", { text: "Meet Coach John" }),
+        el("span.muted", { text: "Real coaching, real results" }),
+      ]),
+      gal,
+      el("div.promo-wrap", {}, [video]),
+    ]);
+  }
+
+  /* Slide-in members roster (side tab). */
+  function openMembersDrawer() {
+    const overlay = el("div.drawer-overlay");
+    const close = () => { overlay.classList.remove("open"); setTimeout(() => overlay.remove(), 300); };
+    const list = el("div.drawer-list");
+    Store.ranked().forEach((p) => {
+      list.append(
+        el("button.roster-row", { onClick: () => { close(); Auth.loginTrainee(p, () => openTrainee(p.id)); } }, [
+          el("span.roster-rank", { text: "#" + p._rank }),
+          el("img.roster-img", { src: photoOf(p), alt: p.name, loading: "lazy" }),
+          el("div.roster-info", {}, [
+            el("div.roster-name", { text: p.name }),
+            el("div.roster-sub", { text: `STR ${p.strength} · END ${p.endurance} · MOB ${p.mobility}` }),
+          ]),
+          el("div.roster-ovr", {}, [
+            el("div.roster-ovr-num", { text: String(Store.overall(p)) }),
+            el("div.roster-ovr-lbl", { text: "OVR" }),
+          ]),
+        ])
+      );
+    });
+    const drawer = el("div.drawer", {}, [
+      el("div.drawer-head", {}, [
+        el("h2", { text: "Members" }),
+        el("button.modal-close", { text: "✕", onClick: close }),
+      ]),
+      el("div.drawer-hint", { text: "Tap a member to log in" }),
+      list,
+    ]);
+    overlay.append(drawer);
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+    document.body.append(overlay);
+    requestAnimationFrame(() => overlay.classList.add("open"));
   }
 
   function stripStat(label, value, suffix, highlight) {
