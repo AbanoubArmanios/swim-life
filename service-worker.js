@@ -6,7 +6,7 @@
  * to pick up the update.
  * ========================================================================== */
 
-const CACHE_VERSION = "fitlife-v12";
+const CACHE_VERSION = "fitlife-v13";
 
 // Asset URLs carry ?v=9 so they match exactly what index.html requests
 // (and so old cached copies from the previous build are bypassed).
@@ -14,7 +14,7 @@ const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./styles.css?v=9",
+  "./styles.css?v=10",
   "./data.js?v=9",
   "./db.js?v=9",
   "./store.js?v=9",
@@ -23,7 +23,7 @@ const APP_SHELL = [
   "./chat.js?v=9",
   "./trainee.js?v=9",
   "./trainer.js?v=9",
-  "./app.js?v=9",
+  "./app.js?v=10",
   "./hero.jpg",
   "./coach.jpg",
   "./pillar0.jpg?v=9",
@@ -73,6 +73,15 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
+
+  // The page itself: network first, so an update shows on the next open.
+  // Offline, fall back to the cached copy.
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request, { cache: "no-cache" }).catch(() => caches.match("./index.html"))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(request).then((cached) => {

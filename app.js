@@ -77,9 +77,6 @@ const App = (() => {
           el("div.hero-copy", {}, [
             el("div.hero-kicker", { text: "REAL COACHING · REAL RESULTS" }),
             el("h1.hero-head", { text: "TRAIN WITH COACH JOHN" }),
-            el("button.btn.primary.member-login", {
-              onClick: () => Auth.loginMember((id) => openTrainee(id)),
-            }, [el("span", { text: "Member Login" })]),
           ]),
         ]),
       ])
@@ -109,6 +106,15 @@ const App = (() => {
     root.append(
       el("footer.foot", {}, [
         el("span", { text: "Fitness Life · by Coach John Kamel" }),
+      ])
+    );
+
+    /* Always-visible login tab, pinned to the bottom of the screen. */
+    root.append(
+      el("nav.login-tab", { "aria-label": "Login" }, [
+        el("button.btn.primary.member-login", {
+          onClick: () => Auth.loginMember((id) => openTrainee(id)),
+        }, [el("span", { text: "Member Login" })]),
       ])
     );
 
@@ -185,11 +191,13 @@ const App = (() => {
   /* --------------------------- Service worker --------------------------- */
   function registerSW() {
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
+      const register = () =>
         navigator.serviceWorker
           .register("./service-worker.js")
           .catch((e) => console.warn("SW registration failed", e));
-      });
+      // boot() is async, so the load event has often fired already.
+      if (document.readyState === "complete") register();
+      else window.addEventListener("load", register);
     }
   }
 
