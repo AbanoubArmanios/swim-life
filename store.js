@@ -64,7 +64,7 @@ const Store = (() => {
         return {
           id: w.id,
           title: w.title || "Workout",
-          date: w.date || new Date().toISOString().slice(0, 10),
+          date: w.date || new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10),
           rows,
           completed: !!w.completed,
           completedDate: w.completedDate || null,
@@ -101,6 +101,20 @@ const Store = (() => {
     state.updatedAt = Date.now();
     await DB.set(state);
     notify();
+    if (channel) channel.postMessage("changed");
+  }
+
+  // Keep other open tabs of this browser in step (otherwise a coach tab and a
+  // member tab would overwrite each other's changes). Same device only.
+  const channel = "BroadcastChannel" in window ? new BroadcastChannel("fitness-life") : null;
+  if (channel) {
+    channel.onmessage = async () => {
+      const latest = await DB.get();
+      if (latest && state && (latest.updatedAt || 0) > (state.updatedAt || 0)) {
+        state = latest;
+        notify();
+      }
+    };
   }
 
   /* ---------------------------- Derived getters --------------------------- */
@@ -153,6 +167,11 @@ const Store = (() => {
     return r ? r._rank : "-";
   }
 
+  /** Collision-safe id (two items can be created in the same millisecond). */
+  function uid(prefix) {
+    return prefix + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
   /* ------------------------------- Mutations ------------------------------ */
 
   /** Update editable numeric/text fields on a player (trainer only). */
@@ -191,7 +210,7 @@ const Store = (() => {
 
   /** Create a new trainee (trainer). */
   async function createPlayer(data) {
-    const id = "pl_" + Date.now().toString(36);
+    const id = uid("pl");
     state.players.push({
       id,
       name: data.name || "New Trainee",
@@ -228,7 +247,7 @@ const Store = (() => {
     const p = getPlayer(playerId);
     if (!p) return;
     if (!p[collection]) p[collection] = [];
-    item.id = collection.slice(0, 2) + "_" + Date.now().toString(36);
+    item.id = uid(collection.slice(0, 2));
     p[collection].push(item);
     await save();
     return item.id;
@@ -249,18 +268,49 @@ const Store = (() => {
     await save();
   }
 
+  /* --- Chat (member <-> coach). `side` is "member" or "coach". ----------- */
+
+  function messages(playerId) {
+    const p = getPlayer(playerId);
+    return (p && p.chat) || [];
+  }
+
+  async function sendMessage(playerId, side, text) {
+    const p = getPlayer(playerId);
+    const body = String(text || "").trim().slice(0, 1000);
+    if (!p || !body) return false;
+    if (!p.chat) p.chat = [];
+    p.chat.push({ id: uid("ms"), from: side, text: body, at: new Date().toISOString(), read: false });
+    await save();
+    return true;
+  }
+
+  /** Messages waiting for `side` (sent by the other side, not opened yet). */
+  function unread(playerId, side) {
+    return messages(playerId).filter((m) => m.from !== side && !m.read).length;
+  }
+
+  function unreadForCoach() {
+    return state.players.reduce((n, p) => n + unread(p.id, "coach"), 0);
+  }
+
+  async function markRead(playerId, side) {
+    if (!unread(playerId, side)) return;
+    messages(playerId).forEach((m) => { if (m.from !== side) m.read = true; });
+    await save();
+  }
+
   /** Reset everything back to the demo seed. */
   async function resetDemo() {
     await DB.clear();
     state = buildSeedState();
-    await DB.set(state);
-    notify();
+    await save();
   }
 
   /** Generate a unique 4-digit PIN not already used. */
   function genPin() {
-    const used = new Set(state.players.map((p) => p.pin));
-    used.add(state.trainerPin);
+    const used = new Set(state.players.map((p) => String(p.pin)));
+    used.add(String(state.trainerPin));
     let pin;
     do {
       pin = String(Math.floor(1000 + Math.random() * 9000));
@@ -270,9 +320,24 @@ const Store = (() => {
 
   /* ------------------------------- Auth ----------------------------------- */
 
-  function verifyPlayerPin(id, pin) {
-    const p = getPlayer(id);
-    return p && String(p.pin) === String(pin).trim();
+  /**
+   * Find the member a code belongs to. The code is the whole login, so a code
+   * shared by two members (or equal to the coach's) opens nobody's account.
+   */
+  function findPlayerByPin(pin) {
+    const code = String(pin).trim();
+    if (!/^\d{4}$/.test(code) || code === String(state.trainerPin)) return null;
+    const hits = state.players.filter((p) => String(p.pin) === code);
+    return hits.length === 1 ? hits[0] : null;
+  }
+
+  /** Why a code can't be used for this member, or "" when it is fine. */
+  function pinProblem(pin, playerId) {
+    const code = String(pin).trim();
+    if (!/^\d{4}$/.test(code)) return "The code must be exactly 4 digits";
+    const taken = code === String(state.trainerPin) ||
+      state.players.some((p) => p.id !== playerId && String(p.pin) === code);
+    return taken ? "That code is already in use — choose another" : "";
   }
 
   function verifyTrainerPin(pin) {
@@ -285,6 +350,7 @@ const Store = (() => {
     overall, statSum, completion, ranked, getPlayer, rankOf,
     updatePlayer, setPhoto, toggleWorkout, createPlayer, deletePlayer,
     addItem, updateItem, removeItem, resetDemo, genPin,
-    verifyPlayerPin, verifyTrainerPin,
+    findPlayerByPin, pinProblem, verifyTrainerPin,
+    messages, sendMessage, unread, unreadForCoach, markRead,
   };
 })();

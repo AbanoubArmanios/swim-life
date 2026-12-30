@@ -99,7 +99,7 @@ const UI = (() => {
    * @param {number} value
    * @param {object} opts { label, color, size }
    */
-  function gauge(value, { label = "", color = "var(--neon)", size = 132 } = {}) {
+  function gauge(value, { label = "", color = "var(--primary)", size = 132 } = {}) {
     const r = size / 2 - 12;
     const circ = 2 * Math.PI * r;
     const wrap = el("div.gauge", { style: `width:${size}px;height:${size}px` });
@@ -158,7 +158,7 @@ const UI = (() => {
   }
 
   /* --------------------------- Progress bar ------------------------------- */
-  function progressBar(percent, { color = "var(--neon)" } = {}) {
+  function progressBar(percent, { color = "var(--primary)" } = {}) {
     const wrap = el("div.pbar");
     const fill = el("div.pbar-fill", {
       style: `--target:${percent}%;background:${color}`,

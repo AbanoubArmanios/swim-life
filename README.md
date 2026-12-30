@@ -21,11 +21,11 @@ No usernames, no passwords — only 4-digit PINs.
 | ---------------- | -------- |
 | Coach John Kamel | **7001** |
 
-Use the **Trainer Login** button on the home screen for full control.
+Use the **Coach Login** button on the home screen for full control.
 
 ### Members
 
-Tap a member card on the home screen, then enter that member's PIN.
+Tap **Member Login** and enter your code. The code alone opens your own account.
 
 | # | Member           | PIN    |
 | - | ---------------- | ------ |
@@ -62,9 +62,17 @@ opens as the coach's table:
   (e.g. `سرعة بطيئة مشي بس`). Right-to-left text is handled automatically.
 - On phones the table **scrolls sideways** so no column gets crushed.
 
-The coach builds workouts in this exact structure: **Trainer Login → Manage → Workout
+The coach builds workouts in this exact structure: **Coach Login → Manage → Workout
 Days → Add Workout Day**. Each row has the same six fields, rows can be reordered
 (↑ / ↓) or deleted, and there's a **Preview** button to see it exactly as the member will.
+
+---
+
+## 💬 Chat
+
+Members message the coach from their dashboard; the coach replies from **Messages**.
+Messages are stored in the browser they were typed in. They do **not** travel between
+devices until an online database is connected.
 
 ---
 

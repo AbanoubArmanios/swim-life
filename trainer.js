@@ -18,7 +18,7 @@ const TrainerView = (() => {
 
     root.append(
       el("div.dash-topbar", {}, [
-        el("button.btn.ghost", { html: "&larr; Members", onClick: () => App.goHome() }),
+        el("button.btn.ghost", { html: "&larr; Log out", onClick: () => App.goHome() }),
         el("div.badge.coach", { text: "COACH" }),
       ])
     );
@@ -30,6 +30,7 @@ const TrainerView = (() => {
           el("p.muted", { text: "Manage your members, stats, workouts and reports." }),
         ]),
         el("div.trainer-actions", {}, [
+          Chat.inboxButton(),
           el("button.btn.primary", { html: "＋ New Member", onClick: () => editPlayer(null, mount) }),
           el("button.btn.ghost", { text: "Reset Demo", onClick: () => confirmReset(mount) }),
         ]),
@@ -54,7 +55,7 @@ const TrainerView = (() => {
         el("div", {}, [
           el("div.coach-name", { text: p.name }),
           el("div.coach-sub", { text: `Age ${p.age} · ${p.height}cm · ${p.weight}kg` }),
-          el("div.coach-pin", { text: "PIN " + p.pin }),
+          el("div.coach-pin", { text: "CODE " + p.pin + (Store.pinProblem(p.pin, p.id) ? " · NOT UNIQUE, CHANGE IT" : "") }),
         ]),
         el("div.coach-overall", {}, [
           el("div.coach-overall-num", { text: String(overall) }),
@@ -68,6 +69,7 @@ const TrainerView = (() => {
       ]),
       el("div.coach-card-actions", {}, [
         el("button.btn.sm.primary", { text: "Edit Stats", onClick: () => editPlayer(p.id, mount) }),
+        Chat.coachButton(p.id),
         el("button.btn.sm", { text: "Manage", onClick: () => managePlayer(p.id, mount) }),
         el("button.btn.sm.danger", { text: "Delete", onClick: () => confirmDelete(p, mount) }),
       ]),
@@ -107,7 +109,7 @@ const TrainerView = (() => {
 
       const body = el("div.form-grid", {}, [
         field("Name", "name", "text", p ? p.name : ""),
-        field("4-digit PIN", "pin", "text", p ? p.pin : Store.genPin()),
+        field("Login code (4 digits)", "pin", "text", p ? p.pin : Store.genPin()),
         field("Age", "age", "number", p ? p.age : 18),
         field("Height (cm)", "height", "number", p ? p.height : 175),
         field("Weight (kg)", "weight", "number", p ? p.weight : 70),
@@ -132,10 +134,13 @@ const TrainerView = (() => {
           el("button.btn.primary", {
             text: isNew ? "Create Member" : "Save Changes",
             onClick: async () => {
+              const pin = f.pin.value.trim();
+              const problem = Store.pinProblem(pin, id);
+              if (problem) { toast(problem, "info"); f.pin.focus(); return; }
               const clamp = (v) => Math.max(0, Math.min(100, Number(v) || 0));
               const data = {
                 name: f.name.value.trim() || "Unnamed",
-                pin: (f.pin.value.trim() || Store.genPin()).slice(0, 4),
+                pin,
                 age: Number(f.age.value) || 0,
                 height: Number(f.height.value) || 0,
                 weight: Number(f.weight.value) || 0,
@@ -331,7 +336,7 @@ const TrainerView = (() => {
 
     modal((close) => {
       const title = el("input.inp", { type: "text", value: w ? w.title : "", placeholder: "Pull 1" });
-      const date = el("input.inp", { type: "date", value: w ? w.date : new Date().toISOString().slice(0, 10) });
+      const date = el("input.inp", { type: "date", value: w ? w.date : new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) });
 
       // Working copy of the rows
       let rows = w && w.rows ? w.rows.map((r) => ({ ...r })) : [
@@ -553,7 +558,7 @@ const TrainerView = (() => {
     modal((close) => {
       let photos = r && r.photos ? [...r.photos] : [];
       let pdf = r && r.pdf ? r.pdf : null;
-      const month = el("input.inp", { type: "month", value: r ? r.month : new Date().toISOString().slice(0, 7) });
+      const month = el("input.inp", { type: "month", value: r ? r.month : new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 7) });
       const comment = el("textarea.inp.area", { rows: "4" });
       comment.value = r ? r.comment : "";
 

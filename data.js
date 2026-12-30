@@ -20,8 +20,8 @@ const TRAINER_PIN = "7001";
 /* Real photo avatars (realistic gym portraits), one per member by seed.
    A member's uploaded photo still overrides these (see photoOf in ui.js). */
 const DEFAULT_AVATARS = [
-  "./avatar0.jpg?v=8", "./avatar1.jpg?v=8", "./avatar2.jpg?v=8", "./avatar3.jpg?v=8", "./avatar4.jpg?v=8",
-  "./avatar5.jpg?v=8", "./avatar6.jpg?v=8", "./avatar7.jpg?v=8", "./avatar8.jpg?v=8", "./avatar9.jpg?v=8",
+  "./avatar0.jpg?v=9", "./avatar1.jpg?v=9", "./avatar2.jpg?v=9", "./avatar3.jpg?v=9", "./avatar4.jpg?v=9",
+  "./avatar5.jpg?v=9", "./avatar6.jpg?v=9", "./avatar7.jpg?v=9", "./avatar8.jpg?v=9", "./avatar9.jpg?v=9",
 ];
 
 /* ---------------------- Gym character avatar palettes (fallback) ---------- */
@@ -84,10 +84,10 @@ function generateAvatar(name, seed = 0) {
 function isoOffset(days) {
   const d = new Date();
   d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 }
 function monthIso() {
-  return new Date().toISOString().slice(0, 7);
+  return new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 7);
 }
 
 /**

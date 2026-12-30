@@ -2,7 +2,7 @@
  * auth.js — PIN login modals (trainee + trainer)
  * -----------------------------------------------------------------------------
  * There are no usernames, passwords or accounts. Access is granted purely via
- * a 6-digit PIN entered on a modern keypad. A wrong PIN triggers an animated
+ * a 4-digit PIN entered on a modern keypad. A wrong PIN triggers an animated
  * shake + error message.
  * ========================================================================== */
 
@@ -10,13 +10,14 @@ const Auth = (() => {
   const { el, modal, toast } = UI;
 
   /**
-   * Show a 6-digit PIN pad.
+   * Show a 4-digit PIN pad.
    * @param {object} cfg { title, subtitle, verify(pin)->bool, onSuccess() }
    */
   function pinPad({ title, subtitle, accent, verify, onSuccess }) {
     modal((close) => {
       const PIN_LEN = 4; // codes are 4 digits
       let pin = "";
+      let done = false; // stops a double submit (4th digit + Enter)
       const dots = el("div.pin-dots");
       const errorEl = el("div.pin-error", { text: "" });
 
@@ -30,7 +31,7 @@ const Auth = (() => {
       }
 
       function fail() {
-        errorEl.textContent = "Incorrect PIN — try again";
+        errorEl.textContent = "Incorrect code — try again";
         const card = errorEl.closest(".pin-card");
         card.classList.remove("shake");
         void card.offsetWidth; // reflow to restart animation
@@ -41,7 +42,9 @@ const Auth = (() => {
       }
 
       function submit() {
+        if (done || pin.length !== PIN_LEN) return;
         if (verify(pin)) {
+          done = true;
           errorEl.textContent = "";
           const card = errorEl.closest(".pin-card");
           card.classList.add("success");
@@ -69,7 +72,9 @@ const Auth = (() => {
 
       // Physical keyboard support.
       const keyHandler = (e) => {
-        if (e.key >= "0" && e.key <= "9") press(e.key);
+        // Stop Enter from also re-clicking the button that opened this pad.
+        if (/^[0-9]$/.test(e.key) || e.key === "Enter" || e.key === "Backspace") e.preventDefault();
+        if (/^[0-9]$/.test(e.key)) press(e.key);
         else if (e.key === "Backspace") backspace();
         else if (e.key === "Enter" && pin.length === PIN_LEN) submit();
       };
@@ -116,16 +121,16 @@ const Auth = (() => {
     });
   }
 
-  /** Trainee login for a specific player. */
-  function loginTrainee(player, onSuccess) {
+  /** Member login: the unique code alone decides whose account opens. */
+  function loginMember(onSuccess) {
+    let player = null;
     pinPad({
-      title: player.name,
-      subtitle: "Enter your 4-digit PIN",
-      accent: "var(--neon)",
-      verify: (pin) => Store.verifyPlayerPin(player.id, pin),
+      title: "Member Login",
+      subtitle: "Enter your personal 4-digit code",
+      verify: (pin) => !!(player = Store.findPlayerByPin(pin)),
       onSuccess: () => {
         toast("Welcome back, " + player.name.split(" ")[0], "success");
-        onSuccess();
+        onSuccess(player.id);
       },
     });
   }
@@ -133,16 +138,16 @@ const Auth = (() => {
   /** Trainer login. */
   function loginTrainer(onSuccess) {
     pinPad({
-      title: "Trainer Access",
-      subtitle: "Enter your coach PIN",
-      accent: "var(--gold)",
+      title: "Coach Login",
+      subtitle: "Enter your 4-digit coach code",
+      accent: "var(--amber)",
       verify: (pin) => Store.verifyTrainerPin(pin),
       onSuccess: () => {
-        toast("Trainer mode unlocked", "success");
+        toast("Welcome, Coach John", "success");
         onSuccess();
       },
     });
   }
 
-  return { loginTrainee, loginTrainer };
+  return { loginMember, loginTrainer };
 })();

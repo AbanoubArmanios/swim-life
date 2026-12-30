@@ -1,13 +1,13 @@
 /* =============================================================================
  * app.js — Application entry point & router
  * -----------------------------------------------------------------------------
- * Boots the store, renders the home leaderboard, and routes between the home
+ * Boots the store, renders the home screen, and routes between the home
  * screen, the trainee dashboard and the trainer dashboard. Also registers the
  * service worker so the app works offline as a PWA.
  * ========================================================================== */
 
 const App = (() => {
-  const { el, gauge, progressBar, photoOf, toast } = UI;
+  const { el } = UI;
   let mount; // the #app container
 
   /* ------------------------------- Boot --------------------------------- */
@@ -18,6 +18,7 @@ const App = (() => {
     // Re-render the home screen automatically when data changes while it is open.
     Store.subscribe(() => {
       if (currentRoute === "home") goHome(false);
+      Chat.refreshBadges();
     });
 
     hideSplash();
@@ -44,10 +45,9 @@ const App = (() => {
     TrainerView.render(mount);
   }
 
-  /* --------------------------- Home leaderboard ------------------------- */
+  /* --------------------------- Home ------------------------- */
   function renderHome() {
     const players = Store.ranked();
-    const top = players[0];
     const avg =
       Math.round(
         players.reduce((s, p) => s + Store.overall(p), 0) / players.length
@@ -77,6 +77,9 @@ const App = (() => {
           el("div.hero-copy", {}, [
             el("div.hero-kicker", { text: "REAL COACHING · REAL RESULTS" }),
             el("h1.hero-head", { text: "TRAIN WITH COACH JOHN" }),
+            el("button.btn.primary.member-login", {
+              onClick: () => Auth.loginMember((id) => openTrainee(id)),
+            }, [el("span", { text: "Member Login" })]),
           ]),
         ]),
       ])
@@ -87,7 +90,7 @@ const App = (() => {
       el("section.stat-strip.glass", {}, [
         stripStat("MEMBERS", players.length, ""),
         stripStat("AVG OVERALL", avg, ""),
-        stripStat("TOP MEMBER", top ? top.name.split(" ")[0] : "-", "", true),
+        stripStat("PILLARS", PILLARS.length, ""),
       ])
     );
 
@@ -109,26 +112,18 @@ const App = (() => {
       ])
     );
 
-    /* Members live in a slide-out side tab, not on the home. */
-    root.append(
-      el("button.members-fab", { onClick: openMembersDrawer }, [
-        el("span.members-fab-ico", { text: "👥" }),
-        el("span", { text: `Members · ${players.length}` }),
-      ])
-    );
-
     mount.innerHTML = "";
     mount.append(root);
   }
 
   /* The six training pillars Coach John builds every program on. */
   const PILLARS = [
-    { label: "Stability", img: "./pillar0.jpg?v=8" },
-    { label: "Mobility", img: "./pillar1.jpg?v=8" },
-    { label: "Endurance", img: "./pillar2.jpg?v=8" },
-    { label: "Strength", img: "./pillar3.jpg?v=8" },
-    { label: "Corrective Exercise", img: "./pillar4.jpg?v=8" },
-    { label: "Strength & Conditioning", img: "./pillar5.jpg?v=8" },
+    { label: "Stability", img: "./pillar0.jpg?v=9" },
+    { label: "Strength", img: "./pillar1.jpg?v=9" },
+    { label: "Mobility", img: "./pillar2.jpg?v=9" },
+    { label: "Endurance", img: "./pillar3.jpg?v=9" },
+    { label: "Strength & Conditioning", img: "./pillar4.jpg?v=9" },
+    { label: "Corrective Exercises", img: "./pillar5.jpg?v=9" },
   ];
 
   /* Real-photo pillar tiles: gym photo with a label over a dark gradient. */
@@ -148,12 +143,12 @@ const App = (() => {
   /* Coach John gallery (real photos) + promo video. */
   function buildShowcase() {
     const gal = el("div.gallery");
-    ["./g1.jpg?v=8", "./g2.jpg?v=8", "./g4.jpg?v=8", "./g5.jpg?v=8"].forEach((src) =>
+    ["./g1.jpg?v=9", "./g2.jpg?v=9", "./g4.jpg?v=9", "./g5.jpg?v=9"].forEach((src) =>
       gal.append(el("div.gal-item", {}, [el("img", { src, alt: "Coach John", loading: "lazy" })]))
     );
     const video = el("video.promo-video", {
       src: "./promo.mp4",
-      poster: "./promo_poster.jpg?v=8",
+      poster: "./promo_poster.jpg?v=9",
       controls: "true",
       playsinline: "true",
       preload: "none",
@@ -168,41 +163,6 @@ const App = (() => {
     ]);
   }
 
-  /* Slide-in members roster (side tab). */
-  function openMembersDrawer() {
-    const overlay = el("div.drawer-overlay");
-    const close = () => { overlay.classList.remove("open"); setTimeout(() => overlay.remove(), 300); };
-    const list = el("div.drawer-list");
-    Store.ranked().forEach((p) => {
-      list.append(
-        el("button.roster-row", { onClick: () => { close(); Auth.loginTrainee(p, () => openTrainee(p.id)); } }, [
-          el("span.roster-rank", { text: "#" + p._rank }),
-          el("img.roster-img", { src: photoOf(p), alt: p.name, loading: "lazy" }),
-          el("div.roster-info", {}, [
-            el("div.roster-name", { text: p.name }),
-            el("div.roster-sub", { text: `STR ${p.strength} · END ${p.endurance} · MOB ${p.mobility}` }),
-          ]),
-          el("div.roster-ovr", {}, [
-            el("div.roster-ovr-num", { text: String(Store.overall(p)) }),
-            el("div.roster-ovr-lbl", { text: "OVR" }),
-          ]),
-        ])
-      );
-    });
-    const drawer = el("div.drawer", {}, [
-      el("div.drawer-head", {}, [
-        el("h2", { text: "Members" }),
-        el("button.modal-close", { text: "✕", onClick: close }),
-      ]),
-      el("div.drawer-hint", { text: "Tap a member to log in" }),
-      list,
-    ]);
-    overlay.append(drawer);
-    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
-    document.body.append(overlay);
-    requestAnimationFrame(() => overlay.classList.add("open"));
-  }
-
   function stripStat(label, value, suffix, highlight) {
     const valNode = el("div.strip-val", { class: highlight ? "hl" : "" });
     if (typeof value === "number") UI.countUp(valNode, value, { suffix });
@@ -210,71 +170,6 @@ const App = (() => {
     return el("div.strip-item", {}, [
       valNode,
       el("div.strip-label", { text: label }),
-    ]);
-  }
-
-  /* Podium for top 3 athletes */
-  function buildPodium(top3) {
-    const order = [top3[1], top3[0], top3[2]]; // 2nd, 1st, 3rd for visual podium
-    const classes = ["silver", "gold", "bronze"];
-    const podium = el("div.podium");
-    order.forEach((p, i) => {
-      if (!p) return;
-      const place = classes[i];
-      podium.append(
-        el("button.podium-col", {
-          class: place,
-          onClick: () => Auth.loginTrainee(p, () => openTrainee(p.id)),
-        }, [
-          el("div.podium-medal", { text: place === "gold" ? "🥇" : place === "silver" ? "🥈" : "🥉" }),
-          el("img.podium-photo", { src: photoOf(p), alt: p.name }),
-          el("div.podium-name", { text: p.name.split(" ")[0] }),
-          el("div.podium-score", { text: String(Store.overall(p)) }),
-          el("div.podium-bar", { class: place }),
-        ])
-      );
-    });
-    return podium;
-  }
-
-  /* Individual player card */
-  function playerCard(p, index) {
-    const overall = Store.overall(p);
-    const pct = Store.completion(p);
-
-    // Photo-forward athlete card: big real photo on top, data below.
-    const card = el("button.player-card", {
-      style: `animation-delay:${index * 55}ms`,
-      onClick: () => Auth.loginTrainee(p, () => openTrainee(p.id)),
-    }, [
-      el("div.pc-img", {}, [
-        el("img", { src: photoOf(p), alt: p.name, loading: "lazy" }),
-        el("div.pc-rank", { text: "#" + p._rank }),
-        el("div.pc-overall", {}, [
-          el("div.pc-overall-num", { text: String(overall) }),
-          el("div.pc-overall-lbl", { text: "OVERALL" }),
-        ]),
-      ]),
-      el("div.pc-body", {}, [
-        el("div.pc-name", { text: p.name }),
-        el("div.pc-age", { text: `Age ${p.age} · ${p.height}cm · ${p.weight}kg` }),
-        el("div.pc-stats", {}, [
-          miniStat("STR", p.strength, "var(--primary)"),
-          miniStat("END", p.endurance, "var(--amber)"),
-          miniStat("MOB", p.mobility, "var(--indigo)"),
-        ]),
-      ]),
-    ]);
-    return card;
-  }
-
-  function miniStat(label, value, color) {
-    return el("div.mini-stat", {}, [
-      el("div.mini-head", {}, [
-        el("span.mini-label", { text: label }),
-        el("span.mini-val", { text: String(value) }),
-      ]),
-      progressBar(value, { color }),
     ]);
   }
 

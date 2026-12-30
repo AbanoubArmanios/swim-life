@@ -27,7 +27,7 @@ const TraineeView = (() => {
     /* ------------------------------ Top bar ------------------------------ */
     root.append(
       el("div.dash-topbar", {}, [
-        el("button.btn.ghost", { html: "&larr; Members", onClick: () => App.goHome() }),
+        el("button.btn.ghost", { html: "&larr; Log out", onClick: () => App.goHome() }),
         el("div.badge.athlete", { text: "MEMBER" }),
       ])
     );
@@ -99,7 +99,7 @@ const TraineeView = (() => {
     );
 
     /* ---------------------------- Workouts ------------------------------- */
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
     const workouts = [...(p.workouts || [])].sort((a, b) =>
       String(a.date).localeCompare(String(b.date))
     );
@@ -242,6 +242,8 @@ const TraineeView = (() => {
         ])
       );
     }
+
+    root.append(Chat.memberButton(p.id));
 
     mount.innerHTML = "";
     mount.append(root);
