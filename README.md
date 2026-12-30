@@ -71,7 +71,7 @@ Days → Add Workout Day**. Each row has the same six fields, rows can be reorde
 ## 💬 Chat
 
 Members message the coach from their dashboard; the coach replies from **Messages**.
-Messages are stored in the browser they were typed in. They do **not** travel between
+Messages are saved in the browser they were typed in. They do **not** travel between
 devices until an online database is connected.
 
 ---
