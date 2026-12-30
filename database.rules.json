@@ -1,0 +1,99 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "public": {
+      ".read": true,
+      ".write": "auth != null && root.child('coaches').child(auth.uid).val() === true"
+    },
+    "coaches": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "access": {
+      ".read": "auth != null && root.child('coaches').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('coaches').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "codes": {
+      ".read": "auth != null && root.child('coaches').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('coaches').child(auth.uid).val() === true"
+    },
+    "ranks": {
+      ".read": "auth != null && root.child('coaches').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('coaches').child(auth.uid).val() === true",
+      "$pid": {
+        ".read": "auth != null && root.child('access').child(auth.uid).val() === $pid"
+      }
+    },
+    "files": {
+      ".write": "auth != null && root.child('coaches').child(auth.uid).val() === true",
+      "$pid": {
+        ".read": "auth != null && (root.child('coaches').child(auth.uid).val() === true || root.child('access').child(auth.uid).val() === $pid)"
+      }
+    },
+    "members": {
+      ".read": "auth != null && root.child('coaches').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('coaches').child(auth.uid).val() === true",
+      "$pid": {
+        ".read": "auth != null && root.child('access').child(auth.uid).val() === $pid",
+        "name": {
+          ".write": "auth != null && root.child('access').child(auth.uid).val() === $pid && newData.exists()",
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+        },
+        "photo": {
+          ".write": "auth != null && root.child('access').child(auth.uid).val() === $pid",
+          ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length < 600000"
+        },
+        "workouts": {
+          "$wid": {
+            "completed": {
+              ".write": "auth != null && root.child('access').child(auth.uid).val() === $pid && data.parent().child('title').exists()",
+              ".validate": "newData.isBoolean()"
+            },
+            "completedDate": {
+              ".write": "auth != null && root.child('access').child(auth.uid).val() === $pid && data.parent().child('title').exists()",
+              ".validate": "newData.isString() && newData.val().length < 40"
+            }
+          }
+        },
+        "activity": {
+          "$aid": {
+            ".write": "auth != null && root.child('access').child(auth.uid).val() === $pid && !data.exists()",
+            ".validate": "newData.child('text').isString() && newData.child('text').val().length < 300"
+          }
+        }
+      }
+    },
+    "chat": {
+      ".read": "auth != null && root.child('coaches').child(auth.uid).val() === true",
+      "$pid": {
+        ".read": "auth != null && root.child('access').child(auth.uid).val() === $pid",
+        ".write": "auth != null && root.child('coaches').child(auth.uid).val() === true && !newData.exists()",
+        "$mid": {
+          ".write": "auth != null && !data.exists() && newData.exists() && ((newData.child('from').val() === 'coach' && root.child('coaches').child(auth.uid).val() === true) || (newData.child('from').val() === 'member' && root.child('access').child(auth.uid).val() === $pid))",
+          ".validate": "newData.hasChildren(['from', 'text', 'at'])",
+          "from": {
+            ".validate": "newData.val() === 'coach' || newData.val() === 'member'"
+          },
+          "text": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1000"
+          },
+          "at": {
+            ".validate": "newData.val() === now"
+          },
+          "read": {
+            ".write": "auth != null && data.parent().exists() && newData.val() === true && ((data.parent().child('from').val() === 'coach' && root.child('access').child(auth.uid).val() === $pid) || (data.parent().child('from').val() === 'member' && root.child('coaches').child(auth.uid).val() === true))",
+            ".validate": "newData.isBoolean()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    }
+  }
+}

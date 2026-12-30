@@ -1,44 +1,18 @@
 # 🏋 Fitness Life — by Coach John Kamel
 
 A premium, mobile-first **Progressive Web App (PWA)** for **Coach John Kamel** and his gym
-members. Modern fitness theme with an animated gym floor (running, push-ups, pull-ups,
-lifting), performance gauges, a live leaderboard, and workouts presented as a clean
-training table.
+members. Performance gauges, live coach chat, and workouts presented as a clean training table.
 
-Runs **100% in the browser** — no backend, no server, no database. Deploys to
-**GitHub Pages**. All data is stored locally in **IndexedDB** (LocalStorage fallback),
-so reloading the browser preserves everything.
+Hosted on **GitHub Pages**. Data lives in **Firebase Realtime Database** and updates live on
+every device. Access is enforced by `database.rules.json`.
 
 ---
 
-## 🔑 Login PINs (test credentials)
+## 🔑 Logging in
 
-No usernames, no passwords — only 4-digit PINs.
-
-### Coach
-
-| Role             | PIN      |
-| ---------------- | -------- |
-| Coach John Kamel | **7001** |
-
-Use the **Coach Login** button on the home screen for full control.
-
-### Members
-
-Tap **Member Login** and enter your code. The code alone opens your own account.
-
-| # | Member           | PIN    |
-| - | ---------------- | ------ |
-| 1 | Ahmed Hassan     | **2048** |
-| 2 | Mohammed Nour    | **7319** |
-| 3 | Youssef Ibrahim  | **4482** |
-| 4 | Omar Khaled      | **6153** |
-| 5 | Abanoub Maged    | **8901** |
-| 6 | Karim Adel       | **3726** |
-| 7 | Mostafa Sayed    | **5590** |
-| 8 | Seif Ayman       | **1864** |
-| 9 | Ziad Fathy       | **6409** |
-| 10 | Marwan Tarek    | **9235** |
+- **Members** tap **Member Login** and enter their personal 4-digit code. The coach sees
+  and changes codes in the coach dashboard. Codes are never stored in this repository.
+- **The coach** taps **Coach Login** and uses his own email and password.
 
 > A member can change their name and photo, mark a workout day complete, and chat.
 > Everything else is read-only — the coach controls all stats and content.
@@ -71,8 +45,7 @@ Days → Add Workout Day**. Each row has the same six fields, rows can be reorde
 ## 💬 Chat
 
 Members message the coach from their dashboard; the coach replies from **Messages**.
-Messages are saved in the browser they were typed in. They do **not** travel between
-devices until an online database is connected.
+Messages appear on the other side straight away while the app is open.
 
 ---
 
@@ -86,76 +59,23 @@ devices until an online database is connected.
 
 ---
 
-## 🚀 Deploy to GitHub Pages
+## 🚀 Updating the site
 
-1. Create a repo and copy every file from this folder into it (so `index.html` is at the root).
-2. Push:
-   ```bash
-   git init && git add . && git commit -m "Fitness Life"
-   git branch -M main
-   git remote add origin https://github.com/<user>/<repo>.git
-   git push -u origin main
-   ```
-3. **Settings → Pages** → Source: *Deploy from a branch* → Branch: `main` / `/ (root)` → Save.
+The repository is flat: upload changed files to `main` and GitHub Pages publishes them.
+When a JS or CSS file changes, bump `?v=` in `index.html` and `service-worker.js`, and
+`CACHE_VERSION` in `service-worker.js`.
 
-All paths are relative, so it works from a project sub-path without extra config.
+| File | Job |
+| ---- | --- |
+| `cloud-store.js` | All reads and writes to the online database |
+| `database.rules.json` | Security rules. Publish in Firebase console → Realtime Database → Rules |
+| `firebase-config.js` | Public project identifiers (not secrets) |
+| `auth.js`, `chat.js`, `trainee.js`, `trainer.js`, `ui.js`, `app.js` | Screens |
+| `data.js` | Optional sample members for an empty gym |
 
-### Run locally
-
-Open `index.html` directly, or serve it (recommended, so the service worker works):
-
-```bash
-python3 -m http.server 8080
-```
+**Add another coach:** create the user in Firebase → Authentication, then add their UID
+under `coaches` in Realtime Database with the value `true`.
 
 ---
 
-## 📁 Folder structure
-
-```
-├── index.html            # App shell, splash, animated gym floor
-├── manifest.json         # PWA manifest
-├── service-worker.js     # Offline caching
-├── css/styles.css        # Theme, gym animations, the workout table
-├── js/
-│   ├── data.js           # Seed members, PINs, gym avatars, workout tables
-│   ├── db.js             # IndexedDB wrapper (+ LocalStorage fallback)
-│   ├── store.js          # State, Overall, rankings, auto-save
-│   ├── ui.js             # Gauges, modals, toasts, the workout table renderer
-│   ├── auth.js           # PIN keypad login
-│   ├── trainee.js        # Member dashboard (view-only)
-│   ├── trainer.js        # Coach dashboard (full CRUD + table builder)
-│   └── app.js            # Entry point, router, leaderboard
-└── assets/icons/         # PWA icons (dumbbell)
-```
-
-Member photos use **generated gym avatars** (headband, hair, tank top) until a real
-photo is uploaded.
-
----
-
-## 🛠️ Customizing
-
-Demo content lives in **`js/data.js`** and seeds only the *first* launch. After that use
-the **Coach dashboard** — or click **Reset Demo** to reload the seed.
-
-- **Change the coach PIN:** `const TRAINER_PIN = "700142";` in `js/data.js`.
-- **Change stats:** Trainer Login → **Edit Stats**. Overall and rankings recalculate instantly.
-- **Add a member:** Trainer Login → **＋ New Member** (a unique PIN is generated).
-- **Build a workout:** Trainer Login → **Manage** → **＋ Add Workout Day**.
-- **Monthly reports:** Trainer Login → **Manage** → **＋ Add Monthly Report** — write a
-  comment, attach photos and a PDF. The member sees them in their dashboard.
-
----
-
-## 🔒 A note on security
-
-PINs live in client-side code, so this is for **demo / small-gym convenience**, not
-high-security use. Anyone with the code can read them. Real protection needs a backend.
-
-Data is also stored **per device** — the coach's edits live in the browser he uses and
-won't sync to members' phones. Syncing would require a backend.
-
----
-
-*Fitness Life · by Coach John Kamel — vanilla HTML5, CSS3 and ES6+ JavaScript. No frameworks, no build step.*
+*Fitness Life · by Coach John Kamel*

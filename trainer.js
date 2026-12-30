@@ -13,12 +13,15 @@ const TrainerView = (() => {
   const { el, toast, modal, esc, photoOf, progressBar, workoutTable } = UI;
 
   /* --------------------------- Roster overview --------------------------- */
+  let importing = false; // hold redraws while members are being added
+
   function render(mount) {
+    if (importing) return;
     const root = el("div.dash");
 
     root.append(
       el("div.dash-topbar", {}, [
-        el("button.btn.ghost", { html: "&larr; Log out", onClick: () => App.goHome() }),
+        el("button.btn.ghost", { html: "&larr; Log out", onClick: () => App.logout() }),
         el("div.badge.coach", { text: "COACH" }),
       ])
     );
@@ -32,14 +35,13 @@ const TrainerView = (() => {
         el("div.trainer-actions", {}, [
           Chat.inboxButton(),
           el("button.btn.primary", { html: "＋ New Member", onClick: () => editPlayer(null, mount) }),
-          el("button.btn.ghost", { text: "Reset Demo", onClick: () => confirmReset(mount) }),
         ]),
       ])
     );
 
     const grid = el("div.coach-grid");
     Store.ranked().forEach((p) => grid.append(coachCard(p, mount)));
-    root.append(grid);
+    root.append(Store.state.players.length ? grid : emptyState(mount));
 
     mount.innerHTML = "";
     mount.append(root);
@@ -55,7 +57,7 @@ const TrainerView = (() => {
         el("div", {}, [
           el("div.coach-name", { text: p.name }),
           el("div.coach-sub", { text: `Age ${p.age} · ${p.height}cm · ${p.weight}kg` }),
-          el("div.coach-pin", { text: "CODE " + p.pin + (Store.pinProblem(p.pin, p.id) ? " · NOT UNIQUE, CHANGE IT" : "") }),
+          el("div.coach-pin", { text: "CODE " + p.pin }),
         ]),
         el("div.coach-overall", {}, [
           el("div.coach-overall-num", { text: String(overall) }),
@@ -133,13 +135,14 @@ const TrainerView = (() => {
           el("button.btn.ghost", { text: "Cancel", onClick: close }),
           el("button.btn.primary", {
             text: isNew ? "Create Member" : "Save Changes",
-            onClick: async () => {
+            onClick: async (ev) => {
+              const save = ev.currentTarget;
               const pin = f.pin.value.trim();
               const problem = Store.pinProblem(pin, id);
               if (problem) { toast(problem, "info"); f.pin.focus(); return; }
               const clamp = (v) => Math.max(0, Math.min(100, Number(v) || 0));
               const data = {
-                name: f.name.value.trim() || "Unnamed",
+                name: f.name.value.trim().slice(0, 40) || "Unnamed",
                 pin,
                 age: Number(f.age.value) || 0,
                 height: Number(f.height.value) || 0,
@@ -148,8 +151,15 @@ const TrainerView = (() => {
                 endurance: clamp(f.endurance.value),
                 mobility: clamp(f.mobility.value),
               };
-              if (isNew) await Store.createPlayer(data);
-              else await Store.updatePlayer(id, data);
+              save.disabled = true;
+              try {
+                if (isNew) await Store.createPlayer(data);
+                else await Store.updatePlayer(id, data);
+              } catch (e) {
+                toast(Store.explain(e), "info");
+                save.disabled = false;
+                return;
+              }
               toast("Saved — rankings updated", "success");
               close();
               render(mount);
@@ -290,6 +300,7 @@ const TrainerView = (() => {
               onClick: async () => {
                 const file = await UI.readFileAsDataURL("application/pdf,image/*");
                 if (file) {
+                  toast("Uploading…", "info");
                   await Store.addItem(id, "attachments", file);
                   toast("File attached", "success");
                   rebuild();
@@ -572,7 +583,7 @@ const TrainerView = (() => {
         photos.forEach((src, idx) =>
           gallery.append(
             el("div.mng-photo", {}, [
-              el("img", { src }),
+              UI.fileImg(playerId, src),
               el("button.mng-photo-x", {
                 type: "button", text: "✕",
                 onClick: () => { photos.splice(idx, 1); renderGallery(); },
@@ -619,7 +630,7 @@ const TrainerView = (() => {
           html: "＋ Attach PDF",
           onClick: async () => {
             const file = await UI.readFileAsDataURL("application/pdf");
-            if (file) { pdf = { name: file.name, dataUrl: file.dataUrl }; renderPdf(); }
+            if (file) { pdf = { name: file.name, file: file.dataUrl }; renderPdf(); }
           },
         }),
         el("div.editor-actions", {}, [
@@ -667,25 +678,34 @@ const TrainerView = (() => {
     );
   }
 
-  function confirmReset(mount) {
-    modal((close) =>
-      el("div.editor", {}, [
-        el("h2", { text: "Reset all demo data?" }),
-        el("p.muted", { text: "Restores the original 10 members and clears every change." }),
-        el("div.editor-actions", {}, [
-          el("button.btn.ghost", { text: "Cancel", onClick: close }),
-          el("button.btn.danger", {
-            text: "Reset",
-            onClick: async () => {
-              await Store.resetDemo();
-              toast("Demo data restored", "success");
-              close();
-              render(mount);
-            },
-          }),
-        ]),
-      ])
-    );
+  /* First run: the online gym is empty. */
+  function emptyState(mount) {
+    const box = el("div.panel.glass", {}, [
+      el("h2", { text: "No members yet" }),
+      el("p.muted", { text: "Add your first member, or start from one of these. Everyone gets a new private code." }),
+    ]);
+    const actions = el("div.trainer-actions.gap-top");
+    const run = (btn, players) => async () => {
+      importing = true;
+      actions.querySelectorAll("button").forEach((b) => (b.disabled = true));
+      try {
+        await Store.importPlayers(players, (n, all) => (btn.textContent = `Adding ${n} of ${all}…`));
+        toast("Members added", "success");
+      } catch (e) { toast(Store.explain(e), "info"); }
+      importing = false;
+      render(mount);
+    };
+    const demo = el("button.btn", { text: "Add 10 sample members" });
+    demo.addEventListener("click", run(demo, buildSeedState().players));
+    actions.append(demo);
+    Store.localPlayers().then((list) => {
+      if (!list.length || importing) return;
+      const mine = el("button.btn.primary", { text: `Bring in the ${list.length} saved on this device` });
+      mine.addEventListener("click", run(mine, list));
+      actions.prepend(mine);
+    });
+    box.append(actions);
+    return box;
   }
 
   return { render };

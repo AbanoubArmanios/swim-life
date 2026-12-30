@@ -13,20 +13,50 @@ const App = (() => {
   /* ------------------------------- Boot --------------------------------- */
   async function boot() {
     mount = document.getElementById("app");
-    await Store.init();
+    const session = await Store.init();
 
-    // Re-render the home screen automatically when data changes while it is open.
-    Store.subscribe(() => {
-      if (currentRoute === "home") goHome(false);
-      Chat.refreshBadges();
+    Store.subscribe(onChange);
+    // A save that fails (no internet, no permission) is always reported.
+    window.addEventListener("unhandledrejection", (e) => {
+      if (e.reason && e.reason.code) { e.preventDefault(); UI.toast(Store.explain(e.reason), "info"); }
     });
 
     hideSplash();
-    goHome();
+    if (session && session.role === "coach") openTrainer();
+    else if (session && Store.getPlayer(session.id)) openTrainee(session.id);
+    else goHome();
     registerSW();
   }
 
   let currentRoute = "home";
+  let currentId = null;
+
+  /** Live updates from other devices. Never redraw under an open window. */
+  function onChange(kind) {
+    if (kind === "signed-out") {
+      document.querySelectorAll(".modal-overlay").forEach((m) => m.remove());
+      goHome();
+      UI.toast("You have been logged out", "info");
+      return;
+    }
+    Chat.refreshBadges();
+    if (kind === "public" && currentRoute === "home") goHome(false);
+    if (["members", "codes", "ranks"].includes(kind)) refresh();
+  }
+
+  function refresh() {
+    if (document.querySelector(".modal-overlay.open")) return;
+    const top = mount.scrollTop;
+    if (currentRoute === "trainee" && Store.getPlayer(currentId)) openTrainee(currentId);
+    else if (currentRoute === "trainer") openTrainer();
+    else return;
+    mount.scrollTop = top;
+  }
+
+  async function logout() {
+    goHome();
+    await Store.logout();
+  }
 
   /* ------------------------------ Routing ------------------------------- */
   function goHome(scroll = true) {
@@ -37,6 +67,7 @@ const App = (() => {
 
   function openTrainee(id) {
     currentRoute = "trainee";
+    currentId = id;
     TraineeView.render(id, mount);
   }
 
@@ -47,11 +78,7 @@ const App = (() => {
 
   /* --------------------------- Home ------------------------- */
   function renderHome() {
-    const players = Store.ranked();
-    const avg =
-      Math.round(
-        players.reduce((s, p) => s + Store.overall(p), 0) / players.length
-      ) || 0;
+    const totals = Store.publicStats; // numbers only, never names
 
     const root = el("div.home");
 
@@ -83,10 +110,10 @@ const App = (() => {
     );
 
     /* Hero stat strip */
-    root.append(
+    if (totals && totals.members) root.append(
       el("section.stat-strip.glass", {}, [
-        stripStat("MEMBERS", players.length, ""),
-        stripStat("AVG OVERALL", avg, ""),
+        stripStat("MEMBERS", totals.members, ""),
+        stripStat("AVG OVERALL", totals.avg, ""),
         stripStat("PILLARS", PILLARS.length, ""),
       ])
     );
@@ -201,7 +228,7 @@ const App = (() => {
     }
   }
 
-  return { boot, goHome, openTrainee, openTrainer };
+  return { boot, goHome, logout, refresh, openTrainee, openTrainer };
 })();
 
 document.addEventListener("DOMContentLoaded", () => App.boot());

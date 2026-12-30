@@ -65,8 +65,9 @@ const UI = (() => {
   function modal(builder, opts = {}) {
     const overlay = el("div.modal-overlay");
     const close = () => {
+      if (!overlay.classList.contains("open")) return;
       overlay.classList.remove("open");
-      setTimeout(() => overlay.remove(), 250);
+      setTimeout(() => { overlay.remove(); App.refresh(); }, 250);
     };
     const box = el("div.modal", { class: opts.wide ? "wide" : "" });
     const content = builder(close);
@@ -313,6 +314,29 @@ const UI = (() => {
     return generateAvatar(p.name, seed);
   }
 
+  /** An <img> whose picture is stored in the database (shows when loaded). */
+  function fileImg(pid, ref, alt = "") {
+    const img = el("img", { alt });
+    Store.getFile(pid, ref).then((d) => { if (d) img.src = d; })
+      .catch(() => { img.alt = "Photo didn't load"; });
+    return img;
+  }
+
+  /** Download a stored file under its own name. */
+  async function saveFile(pid, ref, name) {
+    toast("Opening file…", "info");
+    try {
+      const data = await Store.getFile(pid, ref);
+      if (!data) throw new Error("missing");
+      const url = URL.createObjectURL(await (await fetch(data)).blob());
+      const a = el("a", { href: url, download: name || "file" });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) { toast("The file didn't open. Please try again.", "info"); }
+  }
+
   /** Convert a YouTube URL to an embeddable form. */
   function youtubeEmbed(url) {
     const m = url.match(
@@ -323,6 +347,6 @@ const UI = (() => {
 
   return {
     el, $, $$, toast, modal, countUp, gauge, progressBar, workoutTable,
-    pickImage, readFileAsDataURL, esc, photoOf, youtubeEmbed,
+    pickImage, readFileAsDataURL, fileImg, saveFile, esc, photoOf, youtubeEmbed,
   };
 })();

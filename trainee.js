@@ -27,7 +27,7 @@ const TraineeView = (() => {
     /* ------------------------------ Top bar ------------------------------ */
     root.append(
       el("div.dash-topbar", {}, [
-        el("button.btn.ghost", { html: "&larr; Log out", onClick: () => App.goHome() }),
+        el("button.btn.ghost", { html: "&larr; Log out", onClick: () => App.logout() }),
         el("div.badge.athlete", { text: "MEMBER" }),
       ])
     );
@@ -169,16 +169,20 @@ const TraineeView = (() => {
           const gal = el("div.report-gallery");
           r.photos.forEach((src) =>
             gal.append(
-              el("a.report-photo", { href: src, target: "_blank", rel: "noopener" }, [
-                el("img", { src, loading: "lazy", alt: "Report photo" }),
-              ])
+              el("button.report-photo", {
+                type: "button", "aria-label": "Open photo",
+                onClick: () => modal((close) => el("div.photo-view", {}, [
+                  el("button.modal-close", { text: "✕", "aria-label": "Close", onClick: close }),
+                  UI.fileImg(p.id, src, "Report photo"),
+                ]), { wide: true }),
+              }, [UI.fileImg(p.id, src, "Report photo")])
             )
           );
           card.append(gal);
         }
         if (r.pdf) {
           card.append(
-            el("a.report-pdf", { href: r.pdf.dataUrl, download: r.pdf.name, target: "_blank" }, [
+            el("button.report-pdf", { type: "button", onClick: () => UI.saveFile(p.id, r.pdf.file, r.pdf.name) }, [
               el("span.report-pdf-ico", { text: "📄" }),
               el("span", { text: r.pdf.name }),
               el("span.report-pdf-dl", { text: "Download" }),
@@ -215,8 +219,8 @@ const TraineeView = (() => {
       const atts = el("div.att-list");
       p.attachments.forEach((a) =>
         atts.append(
-          el("a.att-card", { href: a.dataUrl, download: a.name, target: "_blank" }, [
-            el("div.att-icon", { text: a.type.includes("pdf") ? "📄" : "🖼️" }),
+          el("button.att-card", { type: "button", onClick: () => UI.saveFile(p.id, a.file, a.name) }, [
+            el("div.att-icon", { text: (a.type || "").includes("pdf") ? "📄" : "🖼️" }),
             el("div.att-name", { text: a.name }),
           ])
         )

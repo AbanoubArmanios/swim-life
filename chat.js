@@ -1,15 +1,12 @@
 /* =============================================================================
  * chat.js — Member <-> coach chat
  * -----------------------------------------------------------------------------
- * UI only: every message goes through Store (sendMessage / messages / markRead).
- * Storage is this browser, so a message is only visible on the device it was
- * typed on. Delivery between phones needs an online database behind Store;
- * until then DEVICE_ONLY shows that limit to both sides.
+ * UI only: messages travel through Store and the online database, so they
+ * appear on the other side's phone while the app is open there.
  * ========================================================================== */
 
 const Chat = (() => {
   const { el, modal, photoOf, toast } = UI;
-  const DEVICE_ONLY = true;
 
   /* ------------------------------- Buttons ------------------------------- */
 
@@ -90,9 +87,10 @@ const Chat = (() => {
         const text = input.value;
         if (!text.trim()) return;
         input.value = "";
-        if (!(await Store.sendMessage(playerId, side, text))) {
-          input.value = text;
-          toast("Message not sent", "info");
+        try { await Store.sendMessage(playerId, side, text); }
+        catch (e) {
+          if (!input.value) input.value = text; // keep what was typed
+          toast("Not sent. " + (e.code === "offline" ? "No internet connection." : "Please try again."), "info");
         }
         input.focus();
       }
@@ -109,9 +107,6 @@ const Chat = (() => {
           ]),
           el("button.modal-close", { text: "✕", "aria-label": "Close chat", onClick: close }),
         ]),
-        DEVICE_ONLY
-          ? el("div.chat-note", { text: "Preview: messages stay on this device and are not sent to other phones yet." })
-          : null,
         log,
         el("div.chat-form", {}, [
           input,
@@ -120,7 +115,7 @@ const Chat = (() => {
       ]);
 
       draw();
-      const seen = () => { if (!document.hidden) Store.markRead(playerId, side); };
+      const seen = () => { if (!document.hidden) Store.markRead(playerId, side).catch(() => {}); };
       whileOpen(box, () => { draw(); seen(); });
       requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; seen(); });
       return box;
@@ -136,7 +131,7 @@ const Chat = (() => {
         const last = (p) => Store.messages(p.id).slice(-1)[0];
         const talks = Store.state.players
           .filter(last)
-          .sort((a, b) => last(b).at.localeCompare(last(a).at));
+          .sort((a, b) => last(b).at - last(a).at);
         if (!talks.length) list.append(el("div.empty", { text: "No messages from members yet." }));
         talks.forEach((p) =>
           list.append(
@@ -167,8 +162,8 @@ const Chat = (() => {
     });
   }
 
-  function fmtTime(iso) {
-    const d = new Date(iso);
+  function fmtTime(at) {
+    const d = new Date(at);
     const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
     return d.toDateString() === new Date().toDateString()
       ? time

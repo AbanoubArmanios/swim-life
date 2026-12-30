@@ -1,8 +1,8 @@
 /* =============================================================================
  * data.js — Seed data for FITNESS LIFE (by Coach John Kamel)
  * -----------------------------------------------------------------------------
- * Contains the initial demo roster of 10 members, the coach PIN, generated gym
- * character avatars, and the table-structured workouts.
+ * Sample members the coach can add to an empty gym, member avatars, and the
+ * table-structured workouts. No login codes live in this file.
  *
  * A WORKOUT is a training day (e.g. "Pull 1") holding an ordered list of rows.
  * Each row maps 1:1 to the coach's spreadsheet columns:
@@ -10,12 +10,8 @@
  * Any cell may be empty (warm-ups / stretches), and `tools` accepts free text
  * including Arabic notes.
  *
- * This data only seeds the local database on first launch; after that the live
- * state lives in IndexedDB (see db.js / store.js).
+ * Live data is in the online database (see cloud-store.js).
  * ========================================================================== */
-
-/** The single coach PIN (4 digits). */
-const TRAINER_PIN = "7001";
 
 /* Real photo avatars (realistic gym portraits), one per member by seed.
    A member's uploaded photo still overrides these (see photoOf in ui.js). */
@@ -165,21 +161,21 @@ function legsDay(date) {
 }
 
 /**
- * The 10 demo members. Each has a unique 6-digit PIN (documented in README).
+ * The 10 demo members. Login codes are generated when they are added.
  * Strength / Endurance / Mobility are 0-100.
  * Overall is derived at runtime = (strength + endurance + mobility) / 3.
  */
 const SEED_PLAYERS = [
-  { name: "Ahmed Hassan",    age: 24, height: 182, weight: 76, strength: 92, endurance: 88, mobility: 74, pin: "2048" },
-  { name: "Mohammed Nour",   age: 21, height: 178, weight: 72, strength: 88, endurance: 90, mobility: 80, pin: "7319" },
-  { name: "Youssef Ibrahim", age: 23, height: 175, weight: 70, strength: 85, endurance: 86, mobility: 82, pin: "4482" },
-  { name: "Omar Khaled",     age: 26, height: 185, weight: 80, strength: 90, endurance: 79, mobility: 68, pin: "6153" },
-  { name: "Abanoub Maged",   age: 22, height: 180, weight: 74, strength: 82, endurance: 84, mobility: 78, pin: "8901" },
-  { name: "Karim Adel",      age: 25, height: 183, weight: 78, strength: 79, endurance: 88, mobility: 72, pin: "3726" },
-  { name: "Mostafa Sayed",   age: 20, height: 176, weight: 71, strength: 87, endurance: 75, mobility: 76, pin: "5590" },
-  { name: "Seif Ayman",      age: 27, height: 188, weight: 84, strength: 74, endurance: 82, mobility: 66, pin: "1864" },
-  { name: "Ziad Fathy",      age: 24, height: 179, weight: 73, strength: 80, endurance: 77, mobility: 84, pin: "6409" },
-  { name: "Marwan Tarek",    age: 22, height: 181, weight: 75, strength: 76, endurance: 80, mobility: 70, pin: "9235" },
+  { name: "Ahmed Hassan",    age: 24, height: 182, weight: 76, strength: 92, endurance: 88, mobility: 74 },
+  { name: "Mohammed Nour",   age: 21, height: 178, weight: 72, strength: 88, endurance: 90, mobility: 80 },
+  { name: "Youssef Ibrahim", age: 23, height: 175, weight: 70, strength: 85, endurance: 86, mobility: 82 },
+  { name: "Omar Khaled",     age: 26, height: 185, weight: 80, strength: 90, endurance: 79, mobility: 68 },
+  { name: "Abanoub Maged",   age: 22, height: 180, weight: 74, strength: 82, endurance: 84, mobility: 78 },
+  { name: "Karim Adel",      age: 25, height: 183, weight: 78, strength: 79, endurance: 88, mobility: 72 },
+  { name: "Mostafa Sayed",   age: 20, height: 176, weight: 71, strength: 87, endurance: 75, mobility: 76 },
+  { name: "Seif Ayman",      age: 27, height: 188, weight: 84, strength: 74, endurance: 82, mobility: 66 },
+  { name: "Ziad Fathy",      age: 24, height: 179, weight: 73, strength: 80, endurance: 77, mobility: 84 },
+  { name: "Marwan Tarek",    age: 22, height: 181, weight: 75, strength: 76, endurance: 80, mobility: 70 },
 ];
 
 /** Produce the full initial state stored in the database on first run. */
@@ -193,7 +189,6 @@ function buildSeedState() {
     strength: p.strength,
     endurance: p.endurance,
     mobility: p.mobility,
-    pin: p.pin,
     photo: null,
     avatarSeed: i,
     coachNotes:
@@ -219,17 +214,10 @@ function buildSeedState() {
         pdf: null,
       },
     ],
-    links: [
-      {
-        id: "ln_" + (i + 1),
-        title: "Deadlift Form Breakdown",
-        url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-        type: "youtube",
-      },
-    ],
+    links: [],
     attachments: [],
     activity: [{ text: "Joined Coach John's gym", date: new Date().toISOString() }],
   }));
 
-  return { schema: 2, trainerPin: TRAINER_PIN, players, updatedAt: Date.now() };
+  return { players, updatedAt: Date.now() };
 }

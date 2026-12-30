@@ -30,8 +30,8 @@ const Auth = (() => {
         }
       }
 
-      function fail() {
-        errorEl.textContent = "Incorrect code — try again";
+      function fail(problem) {
+        errorEl.textContent = problem;
         const card = errorEl.closest(".pin-card");
         card.classList.remove("shake");
         void card.offsetWidth; // reflow to restart animation
@@ -41,10 +41,12 @@ const Auth = (() => {
         if (navigator.vibrate) navigator.vibrate(120);
       }
 
-      function submit() {
+      async function submit() {
         if (done || pin.length !== PIN_LEN) return;
-        if (verify(pin)) {
-          done = true;
+        done = true;                      // one check at a time
+        errorEl.textContent = "Checking…";
+        const problem = await verify(pin);
+        if (!problem) {
           errorEl.textContent = "";
           const card = errorEl.closest(".pin-card");
           card.classList.add("success");
@@ -53,12 +55,13 @@ const Auth = (() => {
             onSuccess();
           }, 420);
         } else {
-          fail();
+          done = false;
+          fail(problem);
         }
       }
 
       function press(n) {
-        if (pin.length >= PIN_LEN) return;
+        if (done || pin.length >= PIN_LEN) return;
         pin += n;
         errorEl.textContent = "";
         renderDots();
@@ -66,6 +69,7 @@ const Auth = (() => {
       }
 
       function backspace() {
+        if (done) return;
         pin = pin.slice(0, -1);
         renderDots();
       }
@@ -123,29 +127,69 @@ const Auth = (() => {
 
   /** Member login: the unique code alone decides whose account opens. */
   function loginMember(onSuccess) {
-    let player = null;
+    let id = null;
     pinPad({
       title: "Member Login",
       subtitle: "Enter your personal 4-digit code",
-      verify: (pin) => !!(player = Store.findPlayerByPin(pin)),
+      verify: async (pin) => {
+        try { id = await Store.loginMember(pin); return ""; }
+        catch (e) { return Store.explain(e); }
+      },
       onSuccess: () => {
-        toast("Welcome back, " + player.name.split(" ")[0], "success");
-        onSuccess(player.id);
+        const p = Store.getPlayer(id);
+        if (!p) return;
+        toast("Welcome back, " + p.name.split(" ")[0], "success");
+        onSuccess(id);
       },
     });
   }
 
-  /** Trainer login. */
+  /** Coach login: e-mail + password (the coach account controls everything). */
   function loginTrainer(onSuccess) {
-    pinPad({
-      title: "Coach Login",
-      subtitle: "Enter your 4-digit coach code",
-      accent: "var(--amber)",
-      verify: (pin) => Store.verifyTrainerPin(pin),
-      onSuccess: () => {
-        toast("Welcome, Coach John", "success");
-        onSuccess();
-      },
+    modal((close) => {
+      const email = el("input.inp", { type: "email", autocomplete: "username", inputmode: "email", required: "true" });
+      const pass = el("input.inp", { type: "password", autocomplete: "current-password", required: "true" });
+      const msg = el("div.form-msg", { role: "status" });
+      const go = el("button.btn.primary", { type: "submit", text: "Log in" });
+
+      const form = el("form.editor", {
+        onSubmit: async (e) => {
+          e.preventDefault();
+          if (go.disabled) return;
+          go.disabled = true;
+          msg.textContent = "Checking…";
+          try {
+            await Store.loginCoach(email.value, pass.value);
+            close();
+            toast("Welcome, Coach John", "success");
+            onSuccess();
+          } catch (err) {
+            msg.textContent = Store.explain(err);
+            go.disabled = false;
+          }
+        },
+      }, [
+        el("div.editor-head", {}, [
+          el("h2", { text: "Coach Login" }),
+          el("button.modal-close", { type: "button", text: "✕", "aria-label": "Close", onClick: close }),
+        ]),
+        el("label.form-field.full", {}, [el("span", { text: "Email" }), email]),
+        el("label.form-field.full.gap-top", {}, [el("span", { text: "Password" }), pass]),
+        msg,
+        el("div.editor-actions", {}, [
+          el("button.btn.ghost", {
+            type: "button", text: "Forgot password",
+            onClick: async () => {
+              if (!email.value.trim()) { msg.textContent = "Type your email first"; return; }
+              try { await Store.resetCoachPassword(email.value); } catch (e) { /* same answer either way */ }
+              msg.textContent = "If that email is the coach's, a reset link is on its way.";
+            },
+          }),
+          go,
+        ]),
+      ]);
+      setTimeout(() => email.focus(), 60);
+      return form;
     });
   }
 

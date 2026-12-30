@@ -6,7 +6,7 @@
  * to pick up the update.
  * ========================================================================== */
 
-const CACHE_VERSION = "fitlife-v14";
+const CACHE_VERSION = "fitlife-v15";
 
 // Asset URLs carry ?v=9 so they match exactly what index.html requests
 // (and so old cached copies from the previous build are bypassed).
@@ -14,16 +14,20 @@ const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./styles.css?v=11",
-  "./data.js?v=9",
-  "./db.js?v=9",
-  "./store.js?v=9",
-  "./ui.js?v=9",
-  "./auth.js?v=9",
-  "./chat.js?v=9",
-  "./trainee.js?v=11",
-  "./trainer.js?v=9",
-  "./app.js?v=10",
+  "./styles.css?v=12",
+  "./firebase-app-compat.js?v=12",
+  "./firebase-auth-compat.js?v=12",
+  "./firebase-database-compat.js?v=12",
+  "./firebase-config.js?v=12",
+  "./data.js?v=12",
+  "./db.js?v=12",
+  "./cloud-store.js?v=12",
+  "./ui.js?v=12",
+  "./auth.js?v=12",
+  "./chat.js?v=12",
+  "./trainee.js?v=12",
+  "./trainer.js?v=12",
+  "./app.js?v=12",
   "./hero.jpg",
   "./coach.jpg",
   "./pillar0.jpg?v=9",
@@ -73,6 +77,8 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
+  // Database and sign-in traffic goes straight to the network.
+  if (!request.url.startsWith(self.location.origin)) return;
 
   // The page itself: network first, so an update shows on the next open.
   // Offline, fall back to the cached copy.
