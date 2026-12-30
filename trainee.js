@@ -65,7 +65,13 @@ const TraineeView = (() => {
               el("div.hero-overall-label", { text: "OVERALL" }),
             ]),
           ]),
-          el("h1.hero-name", { text: p.name }),
+          el("div.hero-name-row", {}, [
+            el("h1.hero-name", { text: p.name, dir: "auto" }),
+            el("button.name-edit", {
+              text: "Edit name",
+              onClick: () => editName(p, () => render(playerId, mount)),
+            }),
+          ]),
           el("div.hero-meta", {}, [
             metaPill("Age", p.age),
             metaPill("Height", p.height + " cm"),
@@ -248,6 +254,39 @@ const TraineeView = (() => {
     mount.innerHTML = "";
     mount.append(root);
     mount.scrollTop = 0;
+  }
+
+  /** Let the member change their own display name (nothing else). */
+  function editName(p, refresh) {
+    modal((close) => {
+      const input = el("input.inp", {
+        type: "text", value: p.name, maxlength: "40", dir: "auto",
+        autocomplete: "name", "aria-label": "Your name",
+      });
+      const save = async () => {
+        const name = input.value.trim().replace(/\s+/g, " ").slice(0, 40);
+        if (!name) { toast("Please enter your name", "info"); input.focus(); return; }
+        await Store.updatePlayer(p.id, { name });
+        toast("Name updated", "success");
+        close();
+        refresh();
+      };
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); save(); }
+      });
+      setTimeout(() => input.focus(), 50);
+      return el("div.editor", {}, [
+        el("div.editor-head", {}, [
+          el("h2", { text: "Edit your name" }),
+          el("button.modal-close", { text: "✕", "aria-label": "Close", onClick: close }),
+        ]),
+        input,
+        el("div.editor-actions", {}, [
+          el("button.btn.ghost", { text: "Cancel", onClick: close }),
+          el("button.btn.primary", { text: "Save Name", onClick: save }),
+        ]),
+      ]);
+    });
   }
 
   /* ------------------------------ Sub-parts ------------------------------ */

@@ -6,7 +6,7 @@
  * to pick up the update.
  * ========================================================================== */
 
-const CACHE_VERSION = "fitlife-v13";
+const CACHE_VERSION = "fitlife-v14";
 
 // Asset URLs carry ?v=9 so they match exactly what index.html requests
 // (and so old cached copies from the previous build are bypassed).
@@ -14,14 +14,14 @@ const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./styles.css?v=10",
+  "./styles.css?v=11",
   "./data.js?v=9",
   "./db.js?v=9",
   "./store.js?v=9",
   "./ui.js?v=9",
   "./auth.js?v=9",
   "./chat.js?v=9",
-  "./trainee.js?v=9",
+  "./trainee.js?v=11",
   "./trainer.js?v=9",
   "./app.js?v=10",
   "./hero.jpg",

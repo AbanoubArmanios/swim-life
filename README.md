@@ -40,7 +40,7 @@ Tap **Member Login** and enter your code. The code alone opens your own account.
 | 9 | Ziad Fathy       | **6409** |
 | 10 | Marwan Tarek    | **9235** |
 
-> A member can **only** upload their photo and mark a workout day complete.
+> A member can change their name and photo, mark a workout day complete, and chat.
 > Everything else is read-only — the coach controls all stats and content.
 
 ---
